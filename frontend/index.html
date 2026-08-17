@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgriSense AI — Crop Disease Diagnosis</title>
+  <meta name="description" content="AgriSense AI uses deep learning and Gemini AI to diagnose crop diseases from leaf photos and give farmers actionable advice." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green-dark: #1b5e20;
+      --green: #2e7d32;
+      --green-mid: #388e3c;
+      --green-light: #e8f5e9;
+      --green-border: #c8e6c9;
+      --amber: #f57f17;
+      --amber-light: #fff8e1;
+      --red: #c62828;
+      --red-light: #ffebee;
+      --text: #1a1a1a;
+      --muted: #555;
+      --border: #e0e0e0;
+      --bg: #f9fafb;
+      --white: #ffffff;
+      --radius: 12px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* NAV */
+    nav {
+      background: var(--green-dark);
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav-brand {
+      color: white;
+      font-size: 1.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-badge {
+      background: var(--amber);
+      color: white;
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+    }
+
+    /* HERO */
+    .hero {
+      background: linear-gradient(135deg, var(--green-dark) 0%, var(--green-mid) 100%);
+      color: white;
+      text-align: center;
+      padding: 56px 24px 48px;
+    }
+    .hero h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 700; margin-bottom: 12px; }
+    .hero p { font-size: 1.05rem; opacity: 0.88; max-width: 520px; margin: 0 auto 28px; }
+    .hero-chips { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .chip {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: white;
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+
+    /* MAIN LAYOUT */
+    .container { max-width: 900px; margin: 0 auto; padding: 32px 16px 64px; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+
+    /* CARD */
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--green-dark);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* FORM */
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input[type="text"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: var(--bg);
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--green); }
+
+    /* FILE UPLOAD */
+    .upload-area {
+      border: 2px dashed var(--green-border);
+      border-radius: 10px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      background: var(--green-light);
+      position: relative;
+    }
+    .upload-area:hover { background: #dcedc8; border-color: var(--green); }
+    .upload-area input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+    .upload-text { font-size: 0.9rem; color: var(--green); font-weight: 500; }
+    .upload-hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+    /* PREVIEW */
+    #preview-wrap { margin-top: 12px; display: none; text-align: center; }
+    #preview-img { max-height: 180px; border-radius: 8px; border: 1px solid var(--border); object-fit: cover; }
+
+    /* BUTTON */
+    .btn {
+      width: 100%;
+      padding: 12px;
+      background: var(--green);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      margin-top: 8px;
+      font-family: inherit;
+    }
+    .btn:hover:not(:disabled) { background: var(--green-dark); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { background: #aaa; cursor: not-allowed; }
+
+    /* STATUS */
+    .status {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    .status.loading { background: var(--amber-light); color: var(--amber); display: flex; align-items: center; gap: 8px; }
+    .status.error { background: var(--red-light); color: var(--red); display: block; }
+
+    /* SPINNER */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--amber);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* RESULT */
+    #result-card { display: none; }
+    .disease-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .disease-badge.healthy { background: var(--green-light); color: var(--green-dark); }
+    .disease-badge.diseased { background: var(--red-light); color: var(--red); }
+
+    .confidence-bar-wrap { margin-bottom: 16px; }
+    .confidence-label { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .confidence-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .confidence-fill { height: 100%; border-radius: 4px; background: var(--green); transition: width 0.6s ease; }
+
+    .advice-box {
+      background: var(--green-light);
+      border: 1px solid var(--green-border);
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 0.92rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+
+    /* HOW IT WORKS */
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-top: 32px; }
+    .step {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 16px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .step-icon { font-size: 2rem; margin-bottom: 10px; }
+    .step-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+    .step-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">🌱 AgriSense AI <span class="nav-badge">BETA</span></div>
+  <div style="color:rgba(255,255,255,0.7);font-size:0.82rem;">Powered by Gemini AI</div>
+</nav>
+
+<div class="hero">
+  <h1>🌿 Crop Disease Diagnosis</h1>
+  <p>Upload a photo of your crop leaf. Our AI diagnoses the disease and gives you practical, localized advice instantly.</p>
+  <div class="hero-chips">
+    <span class="chip">🤖 Gemini AI Agent</span>
+    <span class="chip">🌦️ Live Weather</span>
+    <span class="chip">💰 Market Prices</span>
+    <span class="chip">🌍 Multi-language</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="grid">
+
+    <!-- LEFT: FORM -->
+    <div class="card">
+      <div class="card-title">📷 Upload Leaf Photo</div>
+
+      <div class="field">
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="fileInput" accept="image/*" />
+          <div class="upload-icon">📸</div>
+          <div class="upload-text">Click or drag & drop</div>
+          <div class="upload-hint">JPG, PNG, WEBP — max 10MB</div>
+        </div>
+        <div id="preview-wrap">
+          <img id="preview-img" src="" alt="Preview" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Crop Type</label>
+        <input type="text" id="cropInput" placeholder="e.g. tomato, potato, pepper" />
+      </div>
+
+      <div class="field">
+        <label>Your City</label>
+        <input type="text" id="cityInput" placeholder="e.g. Kolkata, Mumbai, Delhi" />
+      </div>
+
+      <div class="field">
+        <label>Language for Advice</label>
+        <select id="languageInput">
+          <option value="English">English</option>
+          <option value="Hindi">Hindi</option>
+          <option value="Bengali">Bengali</option>
+          <option value="Tamil">Tamil</option>
+          <option value="Telugu">Telugu</option>
+          <option value="Marathi">Marathi</option>
+          <option value="Kannada">Kannada</option>
+        </select>
+      </div>
+
+      <button class="btn" id="submitBtn">🔍 Diagnose My Crop</button>
+
+      <div class="status loading" id="statusLoading">
+        <div class="spinner"></div>
+        <span>Analyzing leaf and generating advice…</span>
+      </div>
+      <div class="status error" id="statusError"></div>
+    </div>
+
+    <!-- RIGHT: RESULT -->
+    <div id="result-card" class="card">
+      <div class="card-title">📋 Diagnosis Result</div>
+
+      <div id="disease-badge-wrap"></div>
+
+      <div class="confidence-bar-wrap">
+        <div class="confidence-label">
+          <span>Confidence</span>
+          <span id="confidence-pct">—</span>
+        </div>
+        <div class="confidence-bar">
+          <div class="confidence-fill" id="confidence-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="card-title" style="margin-top:16px;">💡 Farmer Advice</div>
+      <div class="advice-box" id="adviceBox">—</div>
+    </div>
+
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div style="margin-top:40px;">
+    <div style="text-align:center;margin-bottom:8px;font-weight:700;font-size:1.1rem;color:var(--green-dark);">How It Works</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-icon">📸</div>
+        <div class="step-title">Upload Photo</div>
+        <div class="step-desc">Take a clear photo of the affected crop leaf</div>
+      </div>
+      <div class="step">
+        <div class="step-icon">🧠</div>
+        <div class="step-title">AI Diagnosis</div>
+        <div class="step-desc">MobileNetV2 CNN identifies the disease with confidence score</div>
+      </div>
+      <div class="step">
+        <div class="step-icon">🤖</div>
+        <div class="step-title">Gemini Agent</div>
+        <div class="step-desc">Fetches live weather & market prices for your location</div>
+      </div>
+      <div class="step">
+        <div class="step-icon">📋</div>
+        <div class="step-title">Actionable Advice</div>
+        <div class="step-desc">Get numbered treatment steps in your language</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  AgriSense AI — Built with FastAPI, TensorFlow & Gemini AI &nbsp;|&nbsp; For educational purposes
+</footer>
+
+<script>
+  const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:8000'
+    : 'https://agrisense-ai.onrender.com';
+
+  // File preview
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      document.getElementById('preview-img').src = ev.target.result;
+      document.getElementById('preview-wrap').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Submit
+  document.getElementById('submitBtn').addEventListener('click', async () => {
+    const fileInput = document.getElementById('fileInput');
+    const crop = document.getElementById('cropInput').value.trim();
+    const city = document.getElementById('cityInput').value.trim();
+    const language = document.getElementById('languageInput').value;
+    const btn = document.getElementById('submitBtn');
+    const loadingEl = document.getElementById('statusLoading');
+    const errorEl = document.getElementById('statusError');
+    const resultCard = document.getElementById('result-card');
+
+    errorEl.style.display = 'none';
+    errorEl.textContent = '';
+
+    if (!fileInput.files[0]) { showError('Please select a leaf photo.'); return; }
+    if (!crop) { showError('Please enter the crop type.'); return; }
+    if (!city) { showError('Please enter your city.'); return; }
+
+    btn.disabled = true;
+    loadingEl.style.display = 'flex';
+    resultCard.style.display = 'none';
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    formData.append('crop', crop);
+    formData.append('city', city);
+    formData.append('language', language);
+
+    try {
+      const res = await fetch(`${API_URL}/diagnose`, { method: 'POST', body: formData });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Server error ${res.status}`);
+      }
+      const data = await res.json();
+      showResult(data);
+    } catch (err) {
+      showError('Could not reach the backend. ' + err.message);
+    } finally {
+      btn.disabled = false;
+      loadingEl.style.display = 'none';
+    }
+  });
+
+  function showError(msg) {
+    const el = document.getElementById('statusError');
+    el.textContent = '⚠️ ' + msg;
+    el.style.display = 'block';
+  }
+
+  function showResult(data) {
+    const resultCard = document.getElementById('result-card');
+    const isHealthy = data.disease.toLowerCase().includes('healthy');
+    const pct = Math.round(data.confidence * 100);
+    const label = data.disease.replace(/___/g, ' — ').replace(/_/g, ' ');
+
+    document.getElementById('disease-badge-wrap').innerHTML =
+      `<span class="disease-badge ${isHealthy ? 'healthy' : 'diseased'}">
+        ${isHealthy ? '✅' : '⚠️'} ${label}
+      </span>`;
+
+    document.getElementById('confidence-pct').textContent = pct + '%';
+    document.getElementById('confidence-fill').style.width = pct + '%';
+    document.getElementById('confidence-fill').style.background = pct > 80 ? '#2e7d32' : pct > 60 ? '#f57f17' : '#c62828';
+    document.getElementById('adviceBox').textContent = data.advice;
+
+    resultCard.style.display = 'block';
+    resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>
